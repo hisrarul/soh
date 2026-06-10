@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nginx-web-app.fullname" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "nginx-web-app.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "nginx-web-app.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nginx-web-app.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: web-app
+          image: "{{ .Values.image.webApp.repository }}:{{ .Values.image.webApp.tag }}"
+          imagePullPolicy: {{ .Values.image.webApp.pullPolicy }}
+          ports:
+            - name: app
+              containerPort: 3000
+          command:
+            - node
+            - /app/server.js
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: app
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: app
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: app-code
+              mountPath: /app/server.js
+              subPath: server.js
+              readOnly: true
+            - name: public-files
+              mountPath: /app/public
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.webApp | nindent 12 }}
+        - name: nginx
+          image: "{{ .Values.image.nginx.repository }}:{{ .Values.image.nginx.tag }}"
+          imagePullPolicy: {{ .Values.image.nginx.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+              readOnly: true
+            - name: public-files
+              mountPath: /usr/share/nginx/html/public
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.nginx | nindent 12 }}
+      volumes:
+        - name: app-code
+          configMap:
+            name: {{ include "nginx-web-app.fullname" . }}-app-files
+            items:
+              - key: server.js
+                path: server.js
+        - name: public-files
+          configMap:
+            name: {{ include "nginx-web-app.fullname" . }}-app-files
+            items:
+              - key: site.css
+                path: css/site.css
+              - key: app.js
+                path: js/app.js
+        - name: nginx-config
+          configMap:
+            name: {{ include "nginx-web-app.fullname" . }}-nginx-config
+

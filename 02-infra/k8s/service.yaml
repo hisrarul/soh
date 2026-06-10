@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-web-app
+  namespace: infra-assessment
+  labels:
+    app.kubernetes.io/name: nginx-web-app
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: nginx-web-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

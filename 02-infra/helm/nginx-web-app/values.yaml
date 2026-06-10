@@ -1,0 +1,55 @@
+namespace:
+  create: true
+  name: infra-assessment
+
+replicaCount: 2
+
+image:
+  webApp:
+    repository: node
+    tag: 22-alpine
+    pullPolicy: IfNotPresent
+  nginx:
+    repository: nginx
+    tag: 1.27-alpine
+    pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  port: 80
+  annotations: {}
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+resources:
+  webApp:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  nginx:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+appConfig:
+  title: Nginx Shared Assets Demo
+  heading: Nginx + Web App
+  intro: The application and Nginx run in the same pod.
+  assetNote: Static files are shared from a ConfigMap-backed volume.
+  theme:
+    background: "#f6f8fb"
+    text: "#1f2937"
+    panel: "#ffffff"
+    border: "#d8dee8"
+

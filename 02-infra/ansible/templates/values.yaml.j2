@@ -1,0 +1,39 @@
+namespace:
+  create: true
+  name: {{ app_namespace }}
+
+replicaCount: {{ app_replicas }}
+
+image:
+  webApp:
+    repository: {{ web_app_image_repository }}
+    tag: {{ web_app_image_tag }}
+    pullPolicy: IfNotPresent
+  nginx:
+    repository: {{ nginx_image_repository }}
+    tag: {{ nginx_image_tag }}
+    pullPolicy: IfNotPresent
+
+service:
+  type: {{ service_type }}
+  port: {{ service_port }}
+  annotations: {}
+
+autoscaling:
+  enabled: {{ autoscaling_enabled | bool | lower }}
+  minReplicas: {{ autoscaling_min_replicas }}
+  maxReplicas: {{ autoscaling_max_replicas }}
+  targetCPUUtilizationPercentage: {{ autoscaling_cpu_target }}
+  targetMemoryUtilizationPercentage: {{ autoscaling_memory_target }}
+
+appConfig:
+  title: {{ app_title | to_json }}
+  heading: {{ app_heading | to_json }}
+  intro: {{ app_intro | to_json }}
+  assetNote: {{ app_asset_note | to_json }}
+  theme:
+    background: {{ theme_background | to_json }}
+    text: {{ theme_text | to_json }}
+    panel: {{ theme_panel | to_json }}
+    border: {{ theme_border | to_json }}
+

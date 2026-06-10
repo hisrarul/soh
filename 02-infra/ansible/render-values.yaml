@@ -1,0 +1,12 @@
+- name: Render Helm values for the web application
+  hosts: localhost
+  gather_facts: false
+  vars:
+    output_file: ../environments/prod/values.yaml
+  tasks:
+    - name: Render environment values
+      ansible.builtin.template:
+        src: values.yaml.j2
+        dest: "{{ output_file }}"
+        mode: "0644"
+

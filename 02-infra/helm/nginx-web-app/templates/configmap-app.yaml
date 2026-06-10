@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nginx-web-app.fullname" . }}-app-files
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "nginx-web-app.labels" . | nindent 4 }}
+data:
+  server.js: |
+    const http = require("http");
+
+    const html = `<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{{ .Values.appConfig.title }}</title>
+        <link rel="stylesheet" href="/public/css/site.css" />
+      </head>
+      <body>
+        <main>
+          <h1>{{ .Values.appConfig.heading }}</h1>
+          <p>{{ .Values.appConfig.intro }}</p>
+          <p>{{ .Values.appConfig.assetNote }}</p>
+          <p>Rendered at <strong data-runtime>loading</strong></p>
+        </main>
+        <script src="/public/js/app.js"></script>
+      </body>
+    </html>`;
+
+    const server = http.createServer((req, res) => {
+      if (req.url === "/health") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ status: "ok" }));
+        return;
+      }
+
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+    });
+
+    server.listen(3000, "0.0.0.0", () => {
+      console.log("web app listening on :3000");
+    });
+  site.css: |
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: {{ .Values.appConfig.theme.background }};
+      color: {{ .Values.appConfig.theme.text }};
+    }
+
+    main {
+      max-width: 720px;
+      margin: 48px auto;
+      padding: 32px;
+      background: {{ .Values.appConfig.theme.panel }};
+      border: 1px solid {{ .Values.appConfig.theme.border }};
+      border-radius: 8px;
+    }
+
+    code {
+      background: #eef2f7;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+  app.js: |
+    document.addEventListener("DOMContentLoaded", () => {
+      const target = document.querySelector("[data-runtime]");
+      if (target) {
+        target.textContent = new Date().toISOString();
+      }
+    });
+

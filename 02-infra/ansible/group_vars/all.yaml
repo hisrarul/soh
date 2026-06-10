@@ -1,0 +1,27 @@
+app_namespace: infra-assessment
+app_replicas: 2
+
+service_type: LoadBalancer
+service_port: 80
+
+autoscaling_enabled: true
+autoscaling_min_replicas: 2
+autoscaling_max_replicas: 6
+autoscaling_cpu_target: 70
+autoscaling_memory_target: 80
+
+web_app_image_repository: node
+web_app_image_tag: 22-alpine
+nginx_image_repository: nginx
+nginx_image_tag: 1.27-alpine
+
+app_title: Nginx Shared Assets Demo
+app_heading: Nginx + Web App
+app_intro: The application and Nginx run in the same pod.
+app_asset_note: Static files are shared from a ConfigMap-backed volume.
+
+theme_background: "#f6f8fb"
+theme_text: "#1f2937"
+theme_panel: "#ffffff"
+theme_border: "#d8dee8"
+
