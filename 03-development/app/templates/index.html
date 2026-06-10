@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="panel">
+    <h1>Upload CSV</h1>
+    <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data" class="upload-form">
+      <input type="file" name="csv_file" accept=".csv,text/csv" required />
+      <button type="submit">Process file</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Previously Processed Files</h2>
+    {% if files %}
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Rows</th>
+            <th>S3</th>
+            <th>Processed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for file in files %}
+            <tr>
+              <td><a href="{{ url_for('details', file_id=file.id) }}">{{ file.original_name }}</a></td>
+              <td>{{ file.row_count }}</td>
+              <td>
+                {% if file.s3_key %}
+                  s3://{{ file.s3_bucket }}/{{ file.s3_key }}
+                {% else %}
+                  not configured
+                {% endif %}
+              </td>
+              <td>{{ file.processed_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty">No files processed yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}
+

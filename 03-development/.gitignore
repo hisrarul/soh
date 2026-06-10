@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+processed_files.db
+uploads/*
+!uploads/.gitkeep
+

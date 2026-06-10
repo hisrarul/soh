@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="panel">
+    <a href="{{ url_for('index') }}" class="back-link">Back</a>
+    <h1>{{ file.original_name }}</h1>
+    <dl class="metadata">
+      <div>
+        <dt>Rows</dt>
+        <dd>{{ file.row_count }}</dd>
+      </div>
+      <div>
+        <dt>Processed</dt>
+        <dd>{{ file.processed_at }}</dd>
+      </div>
+      <div>
+        <dt>S3 object</dt>
+        <dd>
+          {% if file.s3_key %}
+            s3://{{ file.s3_bucket }}/{{ file.s3_key }}
+          {% else %}
+            not configured
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Processed Content</h2>
+    {% if rows %}
+      <table>
+        <thead>
+          <tr>
+            {% for key in rows[0].keys() %}
+              <th>{{ key }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              {% for value in row.values() %}
+                <td>{{ value }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty">The file did not contain any rows.</p>
+    {% endif %}
+  </section>
+{% endblock %}
+
