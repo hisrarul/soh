@@ -1,0 +1,55 @@
+{{- range .nodes.mixed.zones -}}
+---
+apiVersion: kops.k8s.io/v1alpha2
+kind: InstanceGroup
+metadata:
+  name: nodes-mixed-{{ . }}
+  labels:
+    kops.k8s.io/cluster: {{ $.clusterName }}
+spec:
+  role: Node
+  image: {{ $.nodes.image | quote }}
+
+  # instanceLifecycle is omitted. The on-demand/spot split is controlled
+  # by onDemandBase + onDemandAboveBase in the mixed-instances policy.
+  mixedInstancesPolicy:
+    instances:
+    {{- range $.nodes.mixed.instanceTypes }}
+      - {{ . }}
+    {{- end }}
+    # Always keep this many on-demand nodes in this AZ regardless of demand
+    onDemandBase: {{ $.nodes.mixed.onDemandBase }}
+    # Of capacity above the baseline, this % is on-demand (rest is spot)
+    onDemandAboveBase: {{ $.nodes.mixed.onDemandAboveBase }}
+    spotAllocationStrategy: capacity-optimized
+
+  minSize: {{ $.nodes.mixed.minSize }}
+  maxSize: {{ $.nodes.mixed.maxSize }}
+  subnets:
+    - {{ . }}
+
+  nodeLabels:
+    node.kubernetes.io/lifecycle: mixed
+    workload-type: semi-critical
+    topology.kubernetes.io/zone: {{ . }}
+
+  # PreferNoSchedule: workloads that tolerate mixed land here; others prefer
+  # the on-demand group but will spill here under pressure.
+  taints:
+    - node.kubernetes.io/lifecycle=mixed:PreferNoSchedule
+
+  cloudLabels:
+  {{- range $k, $v := $.cloudLabels }}
+    {{ $k }}: {{ $v | quote }}
+  {{- end }}
+    k8s.io/cluster-autoscaler/enabled: "true"
+    k8s.io/cluster-autoscaler/{{ $.clusterName }}: "owned"
+    k8s.io/cluster-autoscaler/node-template/label/node.kubernetes.io/lifecycle: mixed
+    k8s.io/cluster-autoscaler/node-template/taint/node.kubernetes.io/lifecycle: "mixed:PreferNoSchedule"
+
+  rootVolumeSize: {{ $.nodes.mixed.rootVolumeSize }}
+  rootVolumeType: gp3
+  rootVolumeIops: 3000
+  rootVolumeThroughput: 125
+  detailedInstanceMonitoring: true
+{{ end }}

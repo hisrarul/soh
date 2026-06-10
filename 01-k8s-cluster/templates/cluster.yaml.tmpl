@@ -1,0 +1,151 @@
+apiVersion: kops.k8s.io/v1alpha2
+kind: Cluster
+metadata:
+  name: {{ .clusterName }}
+spec:
+  # Kubernetes version
+  kubernetesVersion: {{ .kubernetesVersion | quote }}
+
+  # Cloud provider
+  cloudProvider: {{ .cloudProvider }}
+
+  # Network
+  networkID: {{ .network.vpcID }}
+  networkCIDR: {{ .network.cidr | quote }}
+  nonMasqueradeCIDR: {{ .network.nonMasqueradeCIDR | quote }}
+
+  networking:
+    calico: {}    # Canal removed in k8s >= 1.28; Calico provides NetworkPolicy + pod routing
+
+  # Subnets
+  subnets:
+  {{- range .subnets }}
+    - cidr: {{ .cidr | quote }}
+      name: {{ .name }}
+      type: {{ .type }}
+      zone: {{ .zone }}
+      id: {{ .id }}
+  {{- end }}
+
+  # Topology
+  topology:
+    {{- if eq (index .subnets 0).type "Private" }}
+    masters: private
+    nodes: private
+    {{- else }}
+    masters: public
+    nodes: public
+    {{- end }}
+    dns:
+      type: Private   # records are created in the Route53 private hosted zone associated with the VPC
+
+  # API server load balancer
+  api:
+    loadBalancer:
+      type: Public
+      class: Network
+
+  # Access
+  sshAccess:
+  {{- range .sshAccess }}
+    - {{ . | quote }}
+  {{- end }}
+  kubernetesApiAccess:
+  {{- range .apiAccess }}
+    - {{ . | quote }}
+  {{- end }}
+
+  # State store
+  configBase: {{ printf "%s/%s" .stateStore .clusterName | quote }}
+
+  # IAM
+  iam:
+    allowContainerRegistry: true
+    legacy: false
+    # Set to false so CCM + other controllers use the node IAM role directly.
+    # Set to true only when an OIDC provider and IRSA roles are fully configured.
+    useServiceAccountExternalPermissions: false
+
+  # etcd
+  etcdClusters:
+    - name: main
+      cpuRequest: 200m
+      memoryRequest: 512Mi
+      etcdMembers:
+      {{- range .masters.nodes }}
+        - instanceGroup: master-{{ .zone }}
+          name: {{ .etcdName }}
+      {{- end }}
+    - name: events
+      cpuRequest: 100m
+      memoryRequest: 256Mi
+      etcdMembers:
+      {{- range .masters.nodes }}
+        - instanceGroup: master-{{ .zone }}
+          name: {{ .etcdName }}
+      {{- end }}
+
+  # Cluster Autoscaler
+  clusterAutoscaler:
+    enabled: true
+    expander: {{ .clusterAutoscaler.expander }}
+    skipNodesWithSystemPods: true
+    skipNodesWithLocalStorage: false
+    scaleDownDelayAfterAdd: {{ .clusterAutoscaler.scaleDownDelayAfterAdd | quote }}
+    scaleDownUnneededTime: {{ .clusterAutoscaler.scaleDownUnneededTime | quote }}
+    scaleDownUtilizationThreshold: {{ .clusterAutoscaler.scaleDownUtilizationThreshold | quote }}
+    balanceSimilarNodeGroups: true
+    image: {{ .clusterAutoscaler.image | quote }}
+    cpuRequest: {{ .clusterAutoscaler.cpuRequest | quote }}
+    memoryRequest: {{ .clusterAutoscaler.memoryRequest | quote }}
+
+  # Node Termination Handler
+  nodeTerminationHandler:
+    enabled: true
+    enableSqsTerminationDraining: true
+
+  # kube-proxy – enabled (required when not using Cilium in full kube-proxy-replacement mode)
+  kubeProxy:
+    enabled: true
+
+  # kubelet
+  kubelet:
+    anonymousAuth: false
+    authorizationMode: Webhook
+    authenticationTokenWebhook: true
+    shutdownGracePeriod: "60s"
+    shutdownGracePeriodCriticalPods: "20s"
+
+  # API server
+  kubeAPIServer:
+    auditLogPath: "/var/log/kube-apiserver-audit.log"
+    auditLogMaxAge: 10
+    auditLogMaxSize: 100
+
+  # Node IAM policy required by Cluster Autoscaler
+  additionalPolicies:
+    node: |
+      [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "autoscaling:DescribeAutoScalingGroups",
+            "autoscaling:DescribeAutoScalingInstances",
+            "autoscaling:DescribeLaunchConfigurations",
+            "autoscaling:DescribeScalingActivities",
+            "autoscaling:DescribeTags",
+            "autoscaling:SetDesiredCapacity",
+            "autoscaling:TerminateInstanceInAutoScalingGroup",
+            "ec2:DescribeLaunchTemplateVersions",
+            "ec2:DescribeInstanceTypes",
+            "ec2:GetInstanceTypesFromInstanceRequirements"
+          ],
+          "Resource": "*"
+        }
+      ]
+
+  # Cloud tags
+  cloudLabels:
+  {{- range $k, $v := .cloudLabels }}
+    {{ $k }}: {{ $v | quote }}
+  {{- end }}

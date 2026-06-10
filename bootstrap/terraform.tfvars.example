@@ -1,0 +1,10 @@
+env = "us-east-1-prod"
+
+# Optional override. When omitted, Terraform derives this from clusterName:
+# k8s-prod.us-east-1.k8s.local.internal -> us-east-1.k8s.local.internal
+# hosted_zone_name = "us-east-1.k8s.local.internal"
+
+tags = {
+  Project = "soh-assessment"
+}
+

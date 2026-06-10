@@ -1,0 +1,46 @@
+{{- range .nodes.ondemand.zones -}}
+---
+apiVersion: kops.k8s.io/v1alpha2
+kind: InstanceGroup
+metadata:
+  name: nodes-ondemand-{{ . }}
+  labels:
+    kops.k8s.io/cluster: {{ $.clusterName }}
+spec:
+  role: Node
+  image: {{ $.nodes.image | quote }}
+  instanceLifecycle: OnDemand
+
+  mixedInstancesPolicy:
+    instances:
+    {{- range $.nodes.ondemand.instanceTypes }}
+      - {{ . }}
+    {{- end }}
+    onDemandBase: {{ $.nodes.ondemand.onDemandBase }}
+    onDemandAboveBase: 100
+    spotAllocationStrategy: capacity-optimized
+
+  minSize: {{ $.nodes.ondemand.minSize }}
+  maxSize: {{ $.nodes.ondemand.maxSize }}
+  subnets:
+    - {{ . }}
+
+  nodeLabels:
+    node.kubernetes.io/lifecycle: on-demand
+    workload-type: general
+    topology.kubernetes.io/zone: {{ . }}
+
+  cloudLabels:
+  {{- range $k, $v := $.cloudLabels }}
+    {{ $k }}: {{ $v | quote }}
+  {{- end }}
+    k8s.io/cluster-autoscaler/enabled: "true"
+    k8s.io/cluster-autoscaler/{{ $.clusterName }}: "owned"
+    k8s.io/cluster-autoscaler/node-template/label/node.kubernetes.io/lifecycle: on-demand
+
+  rootVolumeSize: {{ $.nodes.ondemand.rootVolumeSize }}
+  rootVolumeType: gp3
+  rootVolumeIops: 3000
+  rootVolumeThroughput: 125
+  detailedInstanceMonitoring: true
+{{ end }}

@@ -1,0 +1,32 @@
+{{- range .masters.nodes -}}
+---
+apiVersion: kops.k8s.io/v1alpha2
+kind: InstanceGroup
+metadata:
+  name: master-{{ .zone }}
+  labels:
+    kops.k8s.io/cluster: {{ $.clusterName }}
+spec:
+  role: Master
+  image: {{ $.masters.image | quote }}
+  machineType: {{ $.masters.instanceType }}
+  instanceLifecycle: OnDemand
+  minSize: 1
+  maxSize: 1
+  subnets:
+    - {{ .zone }}
+  nodeLabels:
+    node-role.kubernetes.io/control-plane: ""
+    topology.kubernetes.io/zone: {{ .zone }}
+  cloudLabels:
+  {{- range $k, $v := $.cloudLabels }}
+    {{ $k }}: {{ $v | quote }}
+  {{- end }}
+    k8s.io/cluster-autoscaler/enabled: "true"
+    k8s.io/cluster-autoscaler/{{ $.clusterName }}: "owned"
+  rootVolumeSize: {{ $.masters.rootVolumeSize }}
+  rootVolumeType: gp3
+  rootVolumeIops: 3000
+  rootVolumeThroughput: 125
+  detailedInstanceMonitoring: true
+{{ end }}

@@ -1,0 +1,51 @@
+{{- range .nodes.spot.zones -}}
+---
+apiVersion: kops.k8s.io/v1alpha2
+kind: InstanceGroup
+metadata:
+  name: nodes-spot-{{ . }}
+  labels:
+    kops.k8s.io/cluster: {{ $.clusterName }}
+spec:
+  role: Node
+  image: {{ $.nodes.image | quote }}
+  instanceLifecycle: Spot
+
+  mixedInstancesPolicy:
+    instances:
+    {{- range $.nodes.spot.instanceTypes }}
+      - {{ . }}
+    {{- end }}
+    onDemandBase: 0
+    onDemandAboveBase: 0
+    spotAllocationStrategy: capacity-optimized
+
+  minSize: {{ $.nodes.spot.minSize }}
+  maxSize: {{ $.nodes.spot.maxSize }}
+  subnets:
+    - {{ . }}
+
+  nodeLabels:
+    node.kubernetes.io/lifecycle: spot
+    workload-type: batch
+    topology.kubernetes.io/zone: {{ . }}
+
+  # Only spot-tolerant workloads (those with matching toleration) land here
+  taints:
+    - node.kubernetes.io/lifecycle=spot:NoSchedule
+
+  cloudLabels:
+  {{- range $k, $v := $.cloudLabels }}
+    {{ $k }}: {{ $v | quote }}
+  {{- end }}
+    k8s.io/cluster-autoscaler/enabled: "true"
+    k8s.io/cluster-autoscaler/{{ $.clusterName }}: "owned"
+    k8s.io/cluster-autoscaler/node-template/label/node.kubernetes.io/lifecycle: spot
+    k8s.io/cluster-autoscaler/node-template/taint/node.kubernetes.io/lifecycle: "spot:NoSchedule"
+
+  rootVolumeSize: {{ $.nodes.spot.rootVolumeSize }}
+  rootVolumeType: gp3
+  rootVolumeIops: 3000
+  rootVolumeThroughput: 125
+  detailedInstanceMonitoring: true
+{{ end }}

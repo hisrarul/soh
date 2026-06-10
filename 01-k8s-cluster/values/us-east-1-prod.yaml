@@ -1,0 +1,144 @@
+# us-east-1 production cluster
+# Render:  make render ENV=us-east-1-prod
+# Apply:   make apply  ENV=us-east-1-prod
+
+clusterName: k8s-prod.us-east-1.k8s.local.internal   # must be a subdomain of the private hosted zone: us-east-1.k8s.local.internal
+kubernetesVersion: "1.35.5"
+cloudProvider: aws
+region: us-east-1
+stateStore: "s3://soh-g42-assignment-june-2026"
+
+# VPC
+network:
+  vpcID: vpc-0908354720c4493c4
+  cidr: "172.31.0.0/16"
+  nonMasqueradeCIDR: "100.64.0.0/10"
+
+# Subnets
+# name MUST match the zone so instance groups can reference subnets by zone.
+# type: Public means nodes get public IPs in the default VPC.
+# type: Private requires NAT gateway and utility subnets.
+subnets:
+  - name: us-east-1a
+    zone: us-east-1a
+    id: subnet-0d620c0ed4d963d7e
+    cidr: "172.31.0.0/20"
+    type: Public
+  - name: us-east-1b
+    zone: us-east-1b
+    id: subnet-06c88c171a391da6b
+    cidr: "172.31.80.0/20"
+    type: Public
+  - name: us-east-1c
+    zone: us-east-1c
+    id: subnet-078dea5498855be1d
+    cidr: "172.31.16.0/20"
+    type: Public
+  - name: us-east-1d
+    zone: us-east-1d
+    id: subnet-0254ddafa9a0da2d7
+    cidr: "172.31.32.0/20"
+    type: Public
+  - name: us-east-1e
+    zone: us-east-1e
+    id: subnet-083154b9e869edad3
+    cidr: "172.31.48.0/20"
+    type: Public
+  - name: us-east-1f
+    zone: us-east-1f
+    id: subnet-07cf2171d011512d9
+    cidr: "172.31.64.0/20"
+    type: Public
+
+# Masters
+# Exactly 3 masters for etcd quorum. etcdName must be unique.
+masters:
+  image: "099720109477/ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"
+  instanceType: t3.medium
+  rootVolumeSize: 20
+  nodes:
+    - zone: us-east-1a
+      etcdName: a
+    - zone: us-east-1b
+      etcdName: b
+    - zone: us-east-1c
+      etcdName: c
+
+# Worker node groups
+nodes:
+  image: "099720109477/ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"
+
+  # On-demand: baseline capacity across three AZs
+  ondemand:
+    zones:
+      - us-east-1a
+      - us-east-1b
+      - us-east-1c
+    minSize: 1
+    maxSize: 3
+    onDemandBase: 1
+    instanceTypes:
+      - t3.medium
+      - t3a.medium
+      - t3.large
+      - t3a.large
+    rootVolumeSize: 20
+
+  # Spot: scales from zero for interruptible workloads
+  spot:
+    zones:
+      - us-east-1a
+      - us-east-1b
+      - us-east-1c
+      - us-east-1d
+      - us-east-1e
+      - us-east-1f
+    minSize: 0
+    maxSize: 6
+    instanceTypes:
+      - t3.medium
+      - t3a.medium
+      - t3.large
+      - t3a.large
+      - t2.medium
+      - t2.large
+    rootVolumeSize: 20
+
+  # Mixed: 1 on-demand baseline + spot for the rest
+  mixed:
+    zones:
+      - us-east-1a
+      - us-east-1b
+      - us-east-1c
+    minSize: 1
+    maxSize: 6
+    onDemandBase: 1
+    onDemandAboveBase: 30
+    instanceTypes:
+      - t3.large
+      - t3a.large
+      - t3.medium
+      - t3a.medium
+    rootVolumeSize: 20
+
+# Cluster Autoscaler
+clusterAutoscaler:
+  image: "registry.k8s.io/autoscaling/cluster-autoscaler:v1.29.0"
+  expander: least-waste
+  scaleDownDelayAfterAdd: "10m"
+  scaleDownUnneededTime: "10m"
+  scaleDownUtilizationThreshold: "0.5"
+  cpuRequest: "100m"
+  memoryRequest: "300Mi"
+
+# Access
+sshAccess:
+  - "0.0.0.0/0"
+apiAccess:
+  - "0.0.0.0/0"
+
+# Labels applied to all AWS resources
+cloudLabels:
+  Environment: production
+  Team: platform
+  ManagedBy: kops
